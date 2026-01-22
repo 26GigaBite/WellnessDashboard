@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Health Dashboard</title>
+    <style>
+        :root {
+            --primary: #0f172a;
+            --accent: #3b82f6;
+            --healthy: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --bg: #f8fafc;
+            --text-muted: #64748b;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, system-ui, sans-serif;
+            background: var(--bg);
+            display: flex;
+            justify-content: center;
+            padding: 40px 20px;
+            margin: 0;
+            color: var(--primary);
+        }
+
+        .container {
+            background: #ffffff;
+            padding: 2.5rem;
+            border-radius: 24px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.05);
+            width: 100%;
+            max-width: 480px;
+        }
+
+        h2 { text-align: center; margin-top: 0; margin-bottom: 2rem; letter-spacing: -0.025em; }
+
+        .input-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 1.2rem; }
+        
+        label { display: block; font-size: 0.75rem; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; }
+        
+        input, select { 
+            width: 100%; padding: 12px; border: 2px solid #f1f5f9; border-radius: 12px; 
+            background: #f1f5f9; font-size: 1rem; transition: all 0.2s; 
+        }
+        
+        input:focus { outline: none; border-color: var(--accent); background: #fff; }
+
+        button { 
+            width: 100%; padding: 18px; background: var(--primary); color: white; 
+            border: none; border-radius: 12px; font-size: 1.1rem; font-weight: 700; 
+            cursor: pointer; margin-top: 10px; transition: opacity 0.2s;
+        }
+        
+        button:hover { opacity: 0.9; }
+
+        #results { display: none; margin-top: 30px; border-top: 1px solid #f1f5f9; padding-top: 25px; }
+
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+        
+        .stat-card { 
+            padding: 20px; border-radius: 20px; text-align: center; 
+            background: #ffffff; border: 1px solid #e2e8f0; 
+        }
+        
+        .stat-val { font-size: 1.8rem; font-weight: 800; display: block; margin: 4px 0; }
+        .stat-label { font-size: 0.7rem; color: var(--text-muted); font-weight: 800; text-transform: uppercase; }
+        
+        .target-guide { 
+            font-size: 0.7rem; color: var(--healthy); background: #f0fdf4; 
+            padding: 4px 10px; border-radius: 20px; font-weight: 700; display: inline-block; 
+        }
+
+        .tdee-card { 
+            grid-column: span 2; background: #f8fafc; border: 2px dashed #cbd5e1; padding: 25px; 
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Health Metrics</h2>
+    
+    <div class="input-grid">
+        <div>
+            <label>Gender</label>
+            <select id="gender">
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+            </select>
+        </div>
+        <div>
+            <label>Age</label>
+            <input type="number" id="age" placeholder="Years">
+        </div>
+    </div>
+
+    <div class="input-grid">
+        <div>
+            <label>Weight (kg)</label>
+            <input type="number" id="weight" placeholder="kg">
+        </div>
+        <div>
+            <label>Height (cm)</label>
+            <input type="number" id="height" placeholder="cm">
+        </div>
+    </div>
+
+    <div style="margin-bottom: 20px;">
+        <label>Activity Level</label>
+        <select id="activity">
+            <option value="1.2">Sedentary (Little to no exercise)</option>
+            <option value="1.375">Lightly Active (1-2 days/week)</option>
+            <option value="1.55">Moderately Active (3-5 days/week)</option>
+            <option value="1.725">Very Active (6-7 days/week)</option>
+        </select>
+    </div>
+
+    <button onclick="calculate()">Analyze Now</button>
+
+    <div id="results">
+        <div class="stat-grid">
+            <div class="stat-card" id="bmiCard">
+                <span class="stat-label">Body Mass Index</span>
+                <span id="bmiVal" class="stat-val">0.0</span>
+                <span class="target-guide">Target: 18.5 - 24.9</span>
+            </div>
+            
+            <div class="stat-card">
+                <span class="stat-label">Body Fat %</span>
+                <span id="fatVal" class="stat-val">0%</span>
+                <span class="target-guide" id="fatTarget">Target: --</span>
+            </div>
+
+            <div class="stat-card tdee-card">
+                <span class="stat-label">Daily Maintenance Energy</span>
+                <span id="tdeeVal" class="stat-val" style="color: var(--accent);">0</span>
+                <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">Calories per day to maintain weight</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function calculate() {
+        const weight = parseFloat(document.getElementById('weight').value);
+        const height = parseFloat(document.getElementById('height').value);
+        const age = parseInt(document.getElementById('age').value);
+        const gender = document.getElementById('gender').value;
+        const activity = parseFloat(document.getElementById('activity').value);
+
+        if (!weight || !height || !age) {
+            alert("Please fill in all fields.");
+            return;
+        }
+
+        // 1. BMI Calculation
+        const heightM = height / 100;
+        const bmi = weight / (heightM * heightM);
+        
+        // 2. Body Fat % (Deurenberg Formula)
+        const genderFactor = (gender === "male") ? 1 : 0;
+        const fatPercentage = (1.20 * bmi) + (0.23 * age) - (10.8 * genderFactor) - 5.4;
+        
+        // 3. TDEE Calculation (Mifflin-St Jeor)
+        let bmr = (10 * weight) + (6.25 * height) - (5 * age);
+        bmr = (gender === "male") ? bmr + 5 : bmr - 161;
+        const tdee = Math.round(bmr * activity);
+
+        // Update UI
+        document.getElementById('results').style.display = 'block';
+        document.getElementById('bmiVal').innerText = bmi.toFixed(1);
+        document.getElementById('fatVal').innerText = Math.max(0, fatPercentage).toFixed(1) + "%";
+        document.getElementById('tdeeVal').innerText = tdee.toLocaleString();
+
+        // Target Guidelines Logic
+        const fatTargetLabel = document.getElementById('fatTarget');
+        if (gender === "male") {
+            fatTargetLabel.innerText = "Target: 14% - 24%";
+        } else {
+            fatTargetLabel.innerText = "Target: 21% - 31%";
+        }
+
+        // Color Logic for BMI Indicator
+        const bmiValueDisplay = document.getElementById('bmiVal');
+        if (bmi < 18.5 || bmi >= 25) {
+            bmiValueDisplay.style.color = "var(--danger)";
+        } else {
+            bmiValueDisplay.style.color = "var(--healthy)";
+        }
+    }
+</script>
+</body>
+</html>
